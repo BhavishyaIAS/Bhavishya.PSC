@@ -1105,3 +1105,42 @@
     width: clamp(160px, 21vw, 260px);
   }
 }
+
+/* the footer (Look, Animations) is drawn above whatever moves behind a page - the Sky's Big Bang lives inside the
+   home page, and while the page animates in it would otherwise paint over the footer */
+.site-footer {
+  position: relative;
+  z-index: 3;
+}
+
+/* ═══════════ Classic: the notes' cards rounded and lighter, as in the Sky and Living looks (no cut corner, no heavy
+ * edge, less padding) ═══════════ */
+:root:not([data-skin]) :is(.topic-card, .note-type, .stat) {
+  clip-path: none;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+:root:not([data-skin]) .material-block {
+  min-height: 0;
+  padding: 20px 22px;
+  gap: 16px;
+}
+:root:not([data-skin]) .material-block .nt-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+:root:not([data-skin]) .material-block b {
+  font-size: clamp(18px, 1.5vw, 21px);
+}
+:root:not([data-skin]) .material-blocks {
+  gap: 14px;
+}
+:root:not([data-skin]) .notes-topic-grid .topic-card {
+  min-height: 0;
+  padding: 18px 20px;
+  gap: 14px;
+}
+:root:not([data-skin]) .notes-topic-grid .tc-title {
+  font-size: 16.5px;
+}

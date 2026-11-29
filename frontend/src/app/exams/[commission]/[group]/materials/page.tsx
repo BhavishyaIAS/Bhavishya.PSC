@@ -247,6 +247,7 @@ const KIND_ICONS = {
 
 /** The line under each type's name on the blocks: what kind of reading it is. */
 const KIND_TAGS: Partial<Record<NoteKind, string>> = {
+  comprehensive: "Syllabus-wise",
   prelims: "Quick Revision",
   mains: "Q&A-style",
 };

@@ -48,13 +48,13 @@ class Priority(models.TextChoices):
 
 
 class NoteKind(models.TextChoices):
-    COMPREHENSIVE = "comprehensive", "Comprehensive Note (Syllabus-Wise)"
+    COMPREHENSIVE = "comprehensive", "Detailed Notes"
     PRELIMS = "prelims", "Prelims Notes"
     MAINS = "mains", "Mains Notes"
 
 
 class MaterialCategory(models.TextChoices):
-    COMPREHENSIVE = "comprehensive", "Comprehensive Note (Syllabus-Wise)"
+    COMPREHENSIVE = "comprehensive", "Detailed Notes"
     PRELIMS = "prelims", "Prelims Notes"
     MAINS = "mains", "Mains Notes"
 
