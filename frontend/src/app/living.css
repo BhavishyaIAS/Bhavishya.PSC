@@ -1052,3 +1052,26 @@
     margin-top: 8px;
   }
 }
+
+/* ═══════════ The home pages: the four modules gathered close around the examination (a narrower system, the modules a
+ * quarter of the way in), and Look / Animations always in view ═══════════ */
+.exam-systems,
+.exam-hubs {
+  width: min(960px, 100%);
+  margin-inline: auto;
+}
+@media (min-width: 721px) {
+  /* Sky and Living hang their names a little lower: a little less height for the system */
+  .exam-hub {
+    height: clamp(260px, calc(100svh - var(--topbar-h, 61px) - 320px), 560px);
+  }
+  .exam-system {
+    height: clamp(260px, calc(100svh - var(--topbar-h, 61px) - 290px), 560px);
+  }
+}
+/* on a home page the footer (Look, Animations) stays at the foot of the screen, even on a short one */
+body:has(.landing, .sky-home) .site-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+}
