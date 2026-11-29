@@ -1069,9 +1069,39 @@
     height: clamp(260px, calc(100svh - var(--topbar-h, 61px) - 290px), 560px);
   }
 }
-/* on a home page the footer (Look, Animations) stays at the foot of the screen, even on a short one */
-body:has(.landing, .sky-home) .site-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 6;
+
+/* ═══════════ The home pages fill the first screen: the name, then the examination's system as large as the screen
+ * allows (emblem, modules and names grow with it); the footer (Look, Animations) waits below, a scroll away ═══════════ */
+@media (min-width: 721px) {
+  .landing .hero,
+  :root:is([data-skin="living"], [data-skin="sky"]) .sky-first {
+    min-height: calc(100svh - var(--topbar-h, 61px));
+  }
+  .exam-systems,
+  .exam-hubs {
+    width: min(1080px, 100%);
+  }
+  .exam-system {
+    height: clamp(380px, calc(100svh - var(--topbar-h, 61px) - 150px), 760px);
+    --hub: clamp(150px, min(18vw, 30svh), 260px);
+    --planet: clamp(84px, min(10vw, 17svh), 150px);
+  }
+  .exam-hub {
+    height: clamp(380px, calc(100svh - var(--topbar-h, 61px) - 185px), 760px);
+    --hub: clamp(150px, min(18vw, 30svh), 260px);
+    --mod: clamp(84px, min(10vw, 17svh), 150px);
+  }
+  .xs-name {
+    font-size: clamp(17px, min(1.7vw, 3svh), 26px);
+  }
+  .hub-module-name {
+    font-size: clamp(1.05rem, min(1.6vw, 2.8svh), 1.5rem);
+  }
+  .hub-centre-name {
+    font-size: clamp(1.6rem, min(2.8vw, 5svh), 2.6rem);
+  }
+  .xs-world,
+  .hub-module {
+    width: clamp(160px, 21vw, 260px);
+  }
 }
