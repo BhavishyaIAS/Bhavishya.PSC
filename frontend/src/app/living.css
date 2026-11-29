@@ -1120,27 +1120,12 @@
   border: 1px solid var(--border);
   border-radius: 20px;
 }
-:root:not([data-skin]) .material-block {
-  min-height: 0;
-  padding: 20px 22px;
-  gap: 16px;
-}
-:root:not([data-skin]) .material-block .nt-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-}
-:root:not([data-skin]) .material-block b {
-  font-size: clamp(18px, 1.5vw, 21px);
-}
+/* (the cards keep the size they have in the Sky and Living looks) */
 :root:not([data-skin]) .material-blocks {
-  gap: 14px;
+  gap: 18px;
 }
-:root:not([data-skin]) .notes-topic-grid .topic-card {
-  min-height: 0;
-  padding: 18px 20px;
-  gap: 14px;
-}
-:root:not([data-skin]) .notes-topic-grid .tc-title {
-  font-size: 16.5px;
+
+/* every page fills at least the first screen, so the footer (Look, Animations) waits below it, a scroll away */
+#main {
+  min-height: calc(100svh - var(--topbar-h, 61px));
 }
