@@ -18,7 +18,7 @@ type Data = {
 };
 
 const KINDS = [
-  ["comprehensive", "Comprehensive Note (Syllabus-Wise)"],
+  ["comprehensive", "Detailed Notes"],
   ["prelims", "Prelims Notes"],
   ["mains", "Mains Notes"],
 ];
