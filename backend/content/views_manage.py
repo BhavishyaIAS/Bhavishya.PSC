@@ -492,7 +492,7 @@ class MaterialViewSet(AdminViewSet):
             old = serializer.instance.file
             serializer.save(file=upload, original_filename=Path(upload.name).name[:255],
                             content_type=content_type, size_bytes=upload.size)
-            if old:
+            if old and not StudyMaterial.objects.filter(file=old.name).exists():
                 old.storage.delete(old.name)
         else:
             serializer.save()
@@ -500,7 +500,8 @@ class MaterialViewSet(AdminViewSet):
     def perform_destroy(self, instance):
         f = instance.file
         instance.delete()
-        if f:
+        # one stored file can serve several exams (the Prelims PDF books): keep it while another still uses it
+        if f and not StudyMaterial.objects.filter(file=f.name).exists():
             f.storage.delete(f.name)
 
 
