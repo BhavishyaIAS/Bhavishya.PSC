@@ -1,5 +1,6 @@
 import {
   BookMarked,
+  BookOpen,
   BookUp,
   ChevronRight,
   ListTree,
@@ -17,7 +18,7 @@ import { trackPath } from "@/lib/format";
 import { load, requireUser } from "@/lib/server-api";
 import { getSite } from "@/lib/site";
 import { syllabusTopics, topicIcon, topicTone } from "@/lib/topics";
-import type { NoteKind, SyllabusTree } from "@/lib/types";
+import type { Material, NoteKind, SyllabusTree } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Notes/Material" };
 
@@ -89,12 +90,26 @@ export default async function MaterialsTab(
     kinds.find((k) => k.key === "comprehensive") ??
     kinds[0]
   )?.key as NoteKind | undefined;
-  const [user, tree] = await Promise.all([
+  const [user, tree, materials] = await Promise.all([
     requireUser(here),
     load<SyllabusTree>(
       `/tracks/${commission}/${group}/syllabus/${kind ? `?notes=${kind}` : ""}`,
     ),
+    kind
+      ? load<{ results: Material[] }>(
+          `/tracks/${commission}/${group}/materials/?category=${kind}`,
+        )
+      : Promise.resolve({ results: [] as Material[] }),
   ]);
+  // whole notes books (PDFs not tied to one subject): read as they are, in the book reader
+  const books = materials.results.filter(
+    (m) =>
+      !m.subject &&
+      !m.topic &&
+      !m.micro_theme &&
+      (m.content_type === "application/pdf" ||
+        /\.pdf$/i.test(m.original_filename)),
+  );
   const isAdmin = user.role === "admin";
   const track = `${commission}/${group}`;
   const papers = tree.papers.filter(
@@ -134,7 +149,36 @@ export default async function MaterialsTab(
           </div>
         </div>
 
-        {papers.length === 0 ? (
+        {books.length > 0 && (
+          <div className="topic-grid notes-topic-grid pdf-books">
+            {books.map((b) => (
+              <Link
+                key={b.id}
+                href={`${here}/book/${b.id}`}
+                className="topic-card pdf-book-card"
+              >
+                <span className="tc-icon" aria-hidden>
+                  <BookOpen size={22} />
+                </span>
+                <span className="tc-body">
+                  <b className="tc-title">{b.title}</b>
+                  {b.description && (
+                    <span className="tc-meta">{b.description}</span>
+                  )}
+                  <span className="tc-status">
+                    Full notes · {Math.round(b.size_bytes / 1e5) / 10} MB
+                    {isAdmin && b.status !== "published" && (
+                      <> · <StatusBadge status={b.status} /></>
+                    )}
+                  </span>
+                </span>
+                <ChevronRight className="tc-go" size={18} aria-hidden />
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {papers.length === 0 && books.length > 0 ? null : papers.length === 0 ? (
           <EmptyState icon={Upload} title="No subjects here yet">
             {isAdmin
               ? "Add the syllabus (papers, subjects, topics) in Manage → Syllabus."

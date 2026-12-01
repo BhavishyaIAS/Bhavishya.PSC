@@ -210,3 +210,38 @@ class EthicsNotesTests(TestCase):
         mt = MicroTheme.objects.get(code="NC-P3-3-03-04")
         self.assertEqual((mt.topic.code, mt.order, mt.status), ("3.3", 4, "published"))
         self.assertEqual(self.tidy()["sections_restored"], 0)
+
+
+class PrelimsPdfBooksTests(TestCase):
+    """The Prelims PDF books: added once to every APPSC / UPSC / TGPSC exam, readable through a signed link."""
+
+    def test_books_added_to_each_exam_once_and_kept_while_shared(self):
+        import importlib
+
+        from django.core.files.storage import default_storage
+
+        from content.models import StudyMaterial, Track
+
+        call_command("seed_demo", stdout=open("/dev/null", "w"))
+        mig = importlib.import_module("content.migrations.0031_prelims_pdf_books")
+        mig.add_books(apps, None)
+        mig.add_books(apps, None)  # again: nothing new
+        tracks = Track.objects.filter(commission__slug__in=["appsc", "upsc", "tgpsc"]).count()
+        books = StudyMaterial.objects.filter(category="prelims", content_type="application/pdf", original_filename__endswith="-prelims.pdf")
+        self.assertEqual(books.count(), 2 * tracks)
+        self.assertEqual(set(books.values_list("title", flat=True)), {"Geography", "History & Culture"})
+        self.assertEqual(books.values("file").distinct().count(), 2)  # each stored once
+        # a student opens one through a signed link, inline
+        c = APIClient()
+        self.assertEqual(c.post("/api/auth/login/", {"email": "student@bhavishya.app", "password": "Student@2026"}, format="json", **XHR).status_code, 200)
+        geo = books.get(track__commission__slug="appsc", track__group__slug="group-1", title="Geography")
+        url = c.post(f"/api/materials/{geo.id}/link/", **XHR).json()["url"]
+        res = c.get(url + "?inline=1")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res["Content-Type"], "application/pdf")
+        self.assertTrue(b"".join(res.streaming_content).startswith(b"%PDF"))
+        # an admin deleting it from one exam leaves the file for the others
+        a = APIClient()
+        a.post("/api/auth/login/", {"email": "admin@bhavishya.app", "password": "Admin@2026"}, format="json", **XHR)
+        self.assertEqual(a.delete(f"/api/manage/materials/{geo.id}/", **XHR).status_code, 204)
+        self.assertTrue(default_storage.exists(books.filter(title="Geography").first().file.name))
