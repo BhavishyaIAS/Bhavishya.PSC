@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ArrowRight,
   FileStack,
-  Pencil,
   Upload,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -10,6 +9,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MaterialList } from "@/components/MaterialList";
+import {
+  ChapterUpload,
+  TopicLineAdmin,
+  TopicNoteEditor,
+} from "@/components/notes/NoteAdmin";
 import { QuestionCard } from "@/components/pyq/QuestionCard";
 import { KeepTopic, ReadingPosition } from "@/components/ReadingPosition";
 import { TopicStatus } from "@/components/TopicStatus";
@@ -139,9 +143,20 @@ export default async function SubjectNotes(
           ),
         ])
       : [empty, null];
+    const note = one?.results[0]?.note;
+    const readNote = note ? (
+      <div className="reading">
+        <RichText doc={note.body} />
+      </div>
+    ) : (
+      <EmptyState title={`No ${kindInfo.label.toLowerCase()} for this topic yet`}>
+        {isAdmin
+          ? "Upload a Word file or write them with Edit."
+          : "They're being written — check back soon."}
+      </EmptyState>
+    );
     const relPrelims = related.results.filter((q) => q.stage === "prelims");
     const relMains = related.results.filter((q) => q.stage === "mains");
-    const note = one?.results[0]?.note;
     const readable = entries.filter((e) => written(e) || e === cur);
     const ri = readable.indexOf(cur);
     const prev = readable[ri - 1],
@@ -199,15 +214,6 @@ export default async function SubjectNotes(
                 </h2>
               </div>
               <div className="row" style={{ gap: 8 }}>
-                {isAdmin && note && <StatusBadge status={note.status} />}
-                {isAdmin && (
-                  <Link
-                    href={`/manage/content/${cur.mt.id}?kind=${kind}`}
-                    className="mini-btn"
-                  >
-                    <Pencil size={14} aria-hidden /> Edit
-                  </Link>
-                )}
                 {detail && (
                   <KeepTopic
                     base={base}
@@ -234,18 +240,21 @@ export default async function SubjectNotes(
                 />
               )}
             </header>
-            {note ? (
-              <div className="reading">
-                <RichText doc={note.body} />
-              </div>
-            ) : (
-              <EmptyState
-                title={`No ${kindInfo.label.toLowerCase()} for this topic yet`}
+            {isAdmin ? (
+              <TopicNoteEditor
+                key={`${cur.mt.id}-${kind}`}
+                mtId={cur.mt.id}
+                kind={kind}
+                kindLabel={kindInfo.label}
+                title={cur.mt.title}
+                note={note ? { body: note.body, status: note.status } : null}
+                startEditing={sp.edit === "1"}
+                fullEditorHref={`/manage/content/${cur.mt.id}?kind=${kind}`}
               >
-                {isAdmin
-                  ? "Write them with Edit above."
-                  : "They're being written — check back soon."}
-              </EmptyState>
+                {readNote}
+              </TopicNoteEditor>
+            ) : (
+              readNote
             )}
             {related.results.length > 0 && (
               <section className="topic-pyqs" aria-labelledby="topic-pyqs-h">
@@ -426,6 +435,15 @@ export default async function SubjectNotes(
                       {rows.length} topic{rows.length === 1 ? "" : "s"} · {w}{" "}
                       written
                     </span>
+                    {isAdmin && rows.length > 0 && (
+                      <ChapterUpload
+                        topicId={chapter.id}
+                        title={chapter.title.replace(/^\d+[.)]\s+/, "")}
+                        kind={kind}
+                        kindLabel={kindInfo.label}
+                        written={rows.filter(written).map((e) => e.mt.id)}
+                      />
+                    )}
                   </header>
                   {rows.length === 0 ? (
                     <p className="muted small" style={{ margin: 0 }}>
@@ -465,20 +483,19 @@ export default async function SubjectNotes(
                                   ? readTime(size)
                                   : "Read"
                                 : isAdmin
-                                  ? "Write"
+                                  ? "Not written"
                                   : "Coming soon"}
                             </span>
                           </>
                         );
                         return (
-                          <li key={e.mt.id}>
+                          <li
+                            key={e.mt.id}
+                            className={isAdmin ? "tl-with-admin" : undefined}
+                          >
                             {open ? (
                               <Link
-                                href={
-                                  written(e)
-                                    ? sectionHref(e.mt.id)
-                                    : `/manage/content/${e.mt.id}?kind=${kind}`
-                                }
+                                href={sectionHref(e.mt.id)}
                                 className="topic-line"
                               >
                                 {inner}
@@ -487,6 +504,14 @@ export default async function SubjectNotes(
                               <span className="topic-line is-soon">
                                 {inner}
                               </span>
+                            )}
+                            {isAdmin && (
+                              <TopicLineAdmin
+                                mtId={e.mt.id}
+                                kind={kind}
+                                href={sectionHref(e.mt.id)}
+                                title={e.mt.title}
+                              />
                             )}
                           </li>
                         );

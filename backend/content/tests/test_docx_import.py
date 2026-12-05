@@ -137,3 +137,78 @@ class DocxImportTests(TestCase):
         student = self.client_for("student@bhavishya.app", "Student@2026")
         res = student.post("/api/manage/import-docx/", {"file": upload(make_docx()), "paper": self.paper.id, "commit": "true"}, **XHR)
         self.assertEqual(res.status_code, 403)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class DocxNoteTests(TestCase):
+    """Upload on the notes pages: a Word file → one sub-topic's note, or a chapter's notes cut at its sub-topics."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo", stdout=open("/dev/null", "w"))
+        paper = Paper.objects.get(track__commission__slug="appsc", track__group__slug="group-1", stage=Stage.PRELIMS, code="PI")
+        subject = Subject.objects.create(paper=paper, title="Upload test subject")
+        cls.chapter = Topic.objects.create(subject=subject, title="1. Rocks and Minerals")
+        cls.igneous = MicroTheme.objects.create(topic=cls.chapter, track=paper.track, code="UPT-1-1", title="Igneous Rocks", order=1)
+        cls.sedim = MicroTheme.objects.create(topic=cls.chapter, track=paper.track, code="UPT-1-2", title="Sedimentary & Metamorphic Rocks", order=2)
+        cls.minerals = MicroTheme.objects.create(topic=cls.chapter, track=paper.track, code="UPT-1-3", title="Minerals of India", order=3)
+
+    def client_for(self, email, password):
+        c = APIClient()
+        self.assertEqual(c.post("/api/auth/login/", {"email": email, "password": password}, format="json", **XHR).status_code, 200)
+        return c
+
+    def chapter_docx(self):
+        d = Document()
+        d.add_heading("Rocks and Minerals", level=1)  # the chapter's own title: matches no sub-topic
+        d.add_heading("1.1 Igneous rocks", level=2)
+        d.add_paragraph("Formed from magma.")
+        d.add_heading("Types", level=3)
+        d.add_paragraph("Intrusive", style="List Bullet")
+        d.add_heading("Examples in India", level=2)  # not a sub-topic: stays inside Igneous Rocks
+        d.add_paragraph("Deccan Traps basalt.")
+        d.add_heading("1.2 Sedimentary and Metamorphic Rocks", level=2)
+        d.add_paragraph("Layers; heat and pressure.")
+        buf = io.BytesIO()
+        d.save(buf)
+        return buf.getvalue()
+
+    def test_one_topic_whole_file_and_chapter_split(self):
+        admin = self.client_for("admin@bhavishya.app", "Admin@2026")
+        # one sub-topic: the whole file, the first heading only dropped when it repeats the title
+        d = Document()
+        d.add_heading("Igneous Rocks", level=1)
+        d.add_paragraph("Formed from magma.")
+        d.add_heading("Types", level=2)
+        d.add_paragraph("Intrusive and extrusive.")
+        buf = io.BytesIO()
+        d.save(buf)
+        r = admin.post("/api/manage/docx-note/", {"file": upload(buf.getvalue()), "micro_theme": self.igneous.id}, **XHR)
+        self.assertEqual(r.status_code, 200, r.content)
+        blocks = r.json()["doc"]["content"]
+        self.assertEqual([b["type"] for b in blocks], ["paragraph", "heading", "paragraph"])
+        self.assertEqual(blocks[1]["attrs"]["level"], 2)
+        self.assertEqual(Note.objects.filter(micro_theme=self.igneous).count(), 0)  # nothing saved until Save
+
+        # a chapter: cut at the headings that read like its sub-topics
+        r = admin.post("/api/manage/docx-note/", {"file": upload(self.chapter_docx()), "topic": self.chapter.id}, **XHR)
+        self.assertEqual(r.status_code, 200, r.content)
+        out = r.json()
+        self.assertEqual([s["micro_theme"]["id"] for s in out["sections"]], [self.igneous.id, self.sedim.id])
+        self.assertEqual([m["id"] for m in out["missing"]], [self.minerals.id])
+        first = out["sections"][0]["doc"]["content"]
+        texts = [b["content"][0]["text"] for b in first if b["type"] == "heading"]
+        self.assertEqual(texts, ["Types", "Examples in India"])
+        self.assertIn("Deccan Traps basalt.", str(first))
+
+        # a file whose headings match nothing in the chapter is refused; students may not use it at all
+        d = Document()
+        d.add_heading("Something else", level=1)
+        d.add_paragraph("Text.")
+        buf = io.BytesIO()
+        d.save(buf)
+        r = admin.post("/api/manage/docx-note/", {"file": upload(buf.getvalue()), "topic": self.chapter.id}, **XHR)
+        self.assertEqual(r.status_code, 400)
+        student = self.client_for("student@bhavishya.app", "Student@2026")
+        r = student.post("/api/manage/docx-note/", {"file": upload(self.chapter_docx()), "topic": self.chapter.id}, **XHR)
+        self.assertEqual(r.status_code, 403)

@@ -71,6 +71,7 @@ urlpatterns = [
     path("manage/questions/import/", manage.import_questions),
     path("manage/import-reference/", manage.import_reference),
     path("manage/import-docx/", manage.import_docx),
+    path("manage/docx-note/", manage.docx_note),
     path("manage/tags/", manage.tags),
     path("manage/syllabus-links/", links.links),
     path("manage/syllabus-links/review/", links.review),
