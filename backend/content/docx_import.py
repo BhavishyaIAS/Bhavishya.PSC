@@ -373,26 +373,7 @@ class _Parser:
 
 def parse_docx(upload):
     """An uploaded .docx → _Parser with .title, .subtitle, .chapters, .warnings."""
-    name = (getattr(upload, "name", "") or "").lower()
-    if not name.endswith(".docx"):
-        raise DocxImportError("Choose a Word .docx file (in Word: File → Save As → Word Document).")
-    if upload.size > MAX_BYTES:
-        raise DocxImportError("The file is too large (max 15 MB).")
-    upload.seek(0)
-    if upload.read(4) != b"PK\x03\x04":
-        raise DocxImportError("This isn't a valid .docx file.")
-    upload.seek(0)
-    try:
-        with zipfile.ZipFile(upload) as z:
-            if sum(i.file_size for i in z.infolist()) > 25 * MAX_BYTES:
-                raise DocxImportError("The file expands to an unreasonable size.")
-        upload.seek(0)
-        document = Document(upload)
-    except DocxImportError:
-        raise
-    except Exception as exc:  # corrupt zip / not a Word file
-        raise DocxImportError(f"Couldn't read the document ({exc.__class__.__name__}).")
-    return _Parser(document).parse()
+    return _Parser(parse_docx_document(upload)).parse()
 
 
 # ─────────────────────────── applying it ───────────────────────────
@@ -501,3 +482,179 @@ def apply_import(parsed, *, paper: Paper, subject_title: str, prefix: str, statu
             note.save()
             counts["notes_written"] += 1
     return subject, counts
+
+
+# ─────────────────────── one topic's notes from Word ───────────────────────
+#
+# On the notes pages an admin can upload a Word file for one sub-topic (the whole file becomes its note) or for a
+# chapter (the file is cut where its Heading 1 / Heading 2 lines match the chapter's sub-topics). Nothing is saved
+# here: the result is shown in the editor, and the admin saves it. The text goes in as it is in the file.
+
+
+@dataclass
+class Part:
+    level: int  # 1 or 2 (0: text before the first heading)
+    title: str
+    blocks: list = field(default_factory=list)
+
+
+class _FlatParser(_Parser):
+    """The whole document, cut at every Heading 1 / Heading 2 (and Title) into parts; nothing is left out."""
+
+    def __init__(self, document):
+        super().__init__(document)
+        self.parts = [Part(0, "")]
+
+    def _paragraph(self, el, style):
+        text = "".join(t.text or "" for t in el.iter(qn("w:t"))).strip()
+        if not text:
+            return
+        m = re.match(r"(?i)heading\s*(\d)", style)
+        level = int(m.group(1)) if m else (1 if style == "Title" else None)
+        if level in (1, 2):
+            self.parts.append(Part(level, text))
+            return
+        if level:  # kept with its own level for now; set to the note's levels at the end
+            self._emit({"type": "heading", "attrs": {"level": level}, "content": _inline(el) or [{"type": "text", "text": text}]})
+            return
+        inline = _inline(el)
+        if inline:
+            if style in ("Block Text", "Quote", "Intense Quote"):
+                self._emit({"type": "blockquote", "content": [_para(inline)]})
+            else:
+                self._emit(_para(inline))
+
+    def _emit(self, block):
+        self.parts[-1].blocks.append(block)
+
+    def _finish(self):
+        for part in self.parts:
+            flat = []
+            for b in part.blocks:
+                flat.extend(b if isinstance(b, list) else [b])
+            part.blocks[:] = flat
+        if not any(p.title or p.blocks for p in self.parts):
+            raise DocxImportError("This document has no text in it.")
+
+
+def parse_flat(upload) -> list[Part]:
+    """An uploaded .docx → its parts (checked as for the book import)."""
+    return _FlatParser(parse_docx_document(upload)).parse().parts
+
+
+def parse_docx_document(upload):
+    """The checks of parse_docx, giving the python-docx Document."""
+    name = (getattr(upload, "name", "") or "").lower()
+    if not name.endswith(".docx"):
+        raise DocxImportError("Choose a Word .docx file (in Word: File → Save As → Word Document).")
+    if upload.size > MAX_BYTES:
+        raise DocxImportError("The file is too large (max 15 MB).")
+    upload.seek(0)
+    if upload.read(4) != b"PK\x03\x04":
+        raise DocxImportError("This isn't a valid .docx file.")
+    upload.seek(0)
+    try:
+        with zipfile.ZipFile(upload) as z:
+            if sum(i.file_size for i in z.infolist()) > 25 * MAX_BYTES:
+                raise DocxImportError("The file expands to an unreasonable size.")
+        upload.seek(0)
+        return Document(upload)
+    except DocxImportError:
+        raise
+    except Exception as exc:  # corrupt zip / not a Word file
+        raise DocxImportError(f"Couldn't read the document ({exc.__class__.__name__}).")
+
+
+_LEAD = re.compile(r"^\s*(?:(?:\d+(?:\.\d+)*|[ivxlc]+|[a-z])[.):]|\d+(?:\.\d+)+|\(\s*[a-z0-9]+\s*\))\s*", re.I)
+
+
+def _key(title: str) -> set:
+    t = _LEAD.sub("", title or "").lower().replace("&", " and ")
+    return {w for w in re.findall(r"[a-z0-9]+", t) if w not in SMALL_WORDS}
+
+
+def _likeness(a: str, b: str) -> float:
+    ka, kb = _key(a), _key(b)
+    if not ka or not kb:
+        return 0.0
+    if ka == kb:
+        return 1.0
+    common = len(ka & kb)
+    if min(len(ka), len(kb)) >= 2 and common == min(len(ka), len(kb)):
+        return max(0.8, common / max(len(ka), len(kb)))
+    return common / max(len(ka), len(kb))
+
+
+def _heading(level, title):
+    return {"type": "heading", "attrs": {"level": level}, "content": [{"type": "text", "text": title}]}
+
+
+def _as_note(blocks: list) -> dict:
+    """Blocks with the file's own heading levels → a note: the highest level there becomes the note's h2."""
+    levels = [b["attrs"]["level"] for b in blocks if b.get("type") == "heading"]
+    top = min(levels) if levels else 2
+    out = []
+    for b in blocks:
+        if b.get("type") == "heading":
+            b = {**b, "attrs": {**b.get("attrs", {}), "level": min(2 + b["attrs"]["level"] - top, 4)}}
+        out.append(b)
+    return validate_doc({"type": "doc", "content": out})
+
+
+def note_from_parts(parts: list[Part], title: str = "") -> dict:
+    """The whole file as one note. A first heading that only repeats the topic's own title is left out."""
+    blocks = []
+    for p in parts:
+        repeats_title = p.title and not blocks and title and _likeness(p.title, title) >= 0.99
+        if p.title and not repeats_title:
+            blocks.append(_heading(p.level, p.title))
+        blocks.extend(p.blocks)
+    return _as_note(blocks)
+
+
+def split_for_chapter(parts: list[Part], micro_themes) -> dict:
+    """
+    A chapter's file cut into its sub-topics' notes: a Heading 1 / 2 line that reads like a sub-topic's title starts
+    that sub-topic's note; any other heading stays inside the note it falls in. Text before the first such heading
+    is reported, not placed.
+    """
+    mts = list(micro_themes)
+    used: set[int] = set()
+    found: list[dict] = []
+    unplaced: list[str] = []
+    for p in parts:
+        best, score = None, 0.0
+        if p.title:
+            for mt in mts:
+                if mt.id in used:
+                    continue
+                s = _likeness(p.title, mt.title)
+                if s > score:
+                    best, score = mt, s
+        if best is not None and score >= 0.6:
+            used.add(best.id)
+            found.append({"mt": best, "heading": p.title, "blocks": list(p.blocks)})
+            continue
+        if not found:
+            if p.blocks:
+                unplaced.append(p.title or "Text before the first heading")
+            continue
+        if p.title:
+            found[-1]["blocks"].append(_heading(p.level, p.title))
+        found[-1]["blocks"].extend(p.blocks)
+    order = {mt.id: i for i, mt in enumerate(mts)}
+    found.sort(key=lambda f: order[f["mt"].id])
+    sections = []
+    for f in found:
+        doc = _as_note(f["blocks"])
+        sections.append({
+            "micro_theme": {"id": f["mt"].id, "code": f["mt"].code, "title": f["mt"].title},
+            "heading": f["heading"],
+            "doc": doc,
+            "words": len(_text(doc["content"]).split()),
+        })
+    return {
+        "sections": sections,
+        "missing": [{"id": mt.id, "title": mt.title} for mt in mts if mt.id not in used],
+        "unplaced": unplaced,
+    }

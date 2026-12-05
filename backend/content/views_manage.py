@@ -29,8 +29,11 @@ from .docx_import import (
     check_conflicts,
     default_prefix,
     existing_prefix,
+    note_from_parts,
     outline,
     parse_docx,
+    parse_flat,
+    split_for_chapter,
     suggest_subject,
 )
 from .importer import MAX_ROWS, columns_for, commit_rows, validate_rows
@@ -51,6 +54,7 @@ from .models import (
     Track,
     Video,
 )
+from .richtext import RichTextError
 from .serializers import (
     GlossarySerializer,
     MaterialSerializer,
@@ -354,6 +358,43 @@ def import_questions(request):
         counts = commit_rows(track, d["stage"], results)
         payload["result"] = {k: v for k, v in counts.items() if k != "ids"}
     return Response(payload)
+
+
+@api_view(["POST"])
+@permission_classes(ADMIN)
+@parser_classes([MultiPartParser, FormParser])
+def docx_note(request):
+    """
+    A Word file → notes to review in the editor (nothing is saved here). With `micro_theme`, the whole file is that
+    sub-topic's note; with `topic` (a chapter), the file is cut at the headings that match the chapter's sub-topics.
+    """
+    upload = request.FILES.get("file")
+    if upload is None:
+        return Response({"file": ["Choose a Word .docx file."]}, status=400)
+    try:
+        parts = parse_flat(upload)
+    except DocxImportError as exc:
+        return Response({"file": [str(exc)]}, status=400)
+    topic_id = str(request.data.get("topic") or "")
+    if topic_id.isdigit():
+        topic = get_object_or_404(Topic, pk=topic_id)
+        try:
+            result = split_for_chapter(parts, topic.micro_themes.order_by("order", "id"))
+        except RichTextError as exc:
+            return Response({"file": [str(exc)]}, status=400)
+        if not result["sections"]:
+            return Response({"file": [
+                "None of this file's headings (Heading 1 / Heading 2) match a sub-topic of this chapter. "
+                "Give each sub-topic's notes a heading with its title."
+            ]}, status=400)
+        return Response(result)
+    mt_id = str(request.data.get("micro_theme") or "")
+    mt = get_object_or_404(MicroTheme, pk=mt_id) if mt_id.isdigit() else None
+    try:
+        doc = note_from_parts(parts, mt.title if mt else "")
+    except RichTextError as exc:  # too large / not acceptable
+        return Response({"file": [str(exc)]}, status=400)
+    return Response({"doc": doc})
 
 
 @api_view(["POST"])

@@ -1302,3 +1302,46 @@ span.pdf-toc-fold { cursor: default; }
   .pdf-toolbar-title { display: none; }
   .pdf-toolbar { justify-content: space-between; }
 }
+
+/* ── Admin only: Upload / Edit / Save on each topic of each notes module ── */
+.topic-chapter-head:has(.mini-btn) { grid-template-columns: auto 1fr auto auto; }
+.topic-chapter-head .mini-btn { align-self: center; white-space: nowrap; }
+.topic-lines li.tl-with-admin { display: flex; align-items: center; gap: 8px; }
+.topic-lines li.tl-with-admin .topic-line { flex: 1; min-width: 0; }
+.topic-lines li.tl-with-admin + li.tl-with-admin { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.topic-lines li.tl-with-admin + li.tl-with-admin .topic-line { border-top: 0; }
+.tl-admin { flex: none; display: inline-flex; gap: 6px; }
+.tl-admin .mini-btn, .note-admin-bar .mini-btn, .topic-chapter-head .mini-btn { display: inline-flex; align-items: center; gap: 5px; }
+.note-admin { margin-top: 6px; }
+.note-admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--brand-primary) 5%, transparent);
+  font-size: 0.86rem;
+}
+.note-admin-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.note-admin-from { color: var(--text); font-size: 0.82rem; }
+.note-admin-status { width: auto; padding: 4px 8px; font-size: 0.84rem; }
+.note-admin-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.upload-split { margin: 0 0 12px; padding-left: 1.4em; }
+.upload-split li { padding: 5px 0; }
+.upload-split li b { display: block; color: var(--text-strong); }
+@media (max-width: 640px) {
+  .topic-lines li.tl-with-admin { flex-wrap: wrap; gap: 0 8px; }
+  .topic-lines li.tl-with-admin .topic-line { flex-basis: 100%; }
+  .tl-admin { margin: 0 0 8px 3.2em; }
+  .topic-chapter-head:has(.mini-btn) { grid-template-columns: auto 1fr; }
+  .topic-chapter-head .mini-btn { grid-column: 1 / -1; justify-self: start; }
+}
