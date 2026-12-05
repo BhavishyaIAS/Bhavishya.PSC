@@ -6,6 +6,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from content import notes_syllabus as ns
+from content.tests.helpers import open_detailed_notes
 from content.models import MicroTheme, Note, Paper
 
 XHR = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -38,6 +39,7 @@ class NotesSyllabusTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=open("/dev/null", "w"))
+        open_detailed_notes()  # these tests read Detailed Notes as a student
         cls.counts = ns.load(ns.read(BUNDLE), get)
 
     def login(self, email, password):

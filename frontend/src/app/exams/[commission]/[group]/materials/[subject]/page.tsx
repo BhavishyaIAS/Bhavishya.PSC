@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { MaterialList } from "@/components/MaterialList";
 import {
@@ -80,8 +80,14 @@ export default async function SubjectNotes(
   const base = `/tracks/${commission}/${group}`;
   const home = trackPath(commission, group, "materials");
   const here = `${home}/${subjectId}`;
-  const site = await getSite();
-  const kinds = site.note_kinds.filter((k) => k.enabled);
+  const [site, user] = await Promise.all([getSite(), requireUser(here)]);
+  const isAdmin = user.role === "admin";
+  // a type kept to admins (Detailed Notes, for now) is not offered to anyone else: back to the blocks
+  const kinds = site.note_kinds.filter(
+    (k) => k.enabled && (isAdmin || !k.admin_only),
+  );
+  if (typeof sp.kind === "string" && !kinds.some((k) => k.key === sp.kind))
+    redirect(home);
   const kindInfo =
     kinds.find((k) => k.key === sp.kind) ??
     kinds.find((k) => k.key === "comprehensive") ??
@@ -95,15 +101,13 @@ export default async function SubjectNotes(
       ? sp.section
       : undefined;
 
-  const [user, tree, outline, one] = await Promise.all([
-    requireUser(here),
+  const [tree, outline, one] = await Promise.all([
     load<SyllabusTree>(`${base}/syllabus/?notes=${kind}`),
     sectionId ? undefined : load<OutlineResponse>(`${notesQ}&fields=outline`),
     sectionId
       ? load<NotesResponse>(`${notesQ}&micro_theme=${sectionId}`)
       : undefined,
   ]);
-  const isAdmin = user.role === "admin";
   const today = new Date().toISOString().slice(0, 10);
   const subject = tree.papers
     .flatMap((p) => p.subjects)

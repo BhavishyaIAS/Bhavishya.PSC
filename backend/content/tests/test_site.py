@@ -151,3 +151,62 @@ class SiteAdminTests(TestCase):
         self.assertEqual(a.patch("/api/manage/site/", {"note_kinds": off}, format="json", **XHR).status_code, 400)
         self.assertEqual(a.patch("/api/manage/site/", {"reader_size": 9}, format="json", **XHR).status_code, 400)
         self.assertEqual(SiteSettings.load().reader_size, 3)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class AdminOnlyNotesTests(TestCase):
+    """A note type kept to admins (Detailed Notes): students get none of its notes, files or module syllabus."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.core.files.base import ContentFile
+
+        from content.models import MicroTheme, Note, StudyMaterial
+
+        call_command("seed_demo", stdout=open("/dev/null", "w"))
+        cls.mt = MicroTheme.objects.visible_to(None).filter(
+            track__commission__slug="appsc", track__group__slug="group-1", topic__subject__paper__notes_kind=""
+        ).select_related("track", "topic").first()
+        for kind in ("comprehensive", "prelims"):
+            Note.objects.update_or_create(
+                micro_theme=cls.mt, kind=kind,
+                defaults={"status": "published", "body_text": f"zircon {kind} text", "body": {"type": "doc", "content": [
+                    {"type": "paragraph", "content": [{"type": "text", "text": f"zircon {kind} text"}]}]}},
+            )
+        m = StudyMaterial(track=cls.mt.track, category="comprehensive", title="Detailed file", original_filename="d.pdf",
+                          content_type="application/pdf", size_bytes=4, status="published")
+        m.file.save("d.pdf", ContentFile(b"%PDF"), save=True)
+        s = SiteSettings.load()
+        s.note_kinds = {"comprehensive": {"admin_only": True}}
+        s.save()
+
+    def login(self, email, password):
+        c = APIClient()
+        self.assertEqual(c.post("/api/auth/login/", {"email": email, "password": password}, format="json", **XHR).status_code, 200)
+        return c
+
+    def test_students_get_none_of_it_admins_get_all(self):
+        base = "/api/tracks/appsc/group-1"
+        mt = self.mt
+        for who, sees in (("student", False), ("admin", True)):
+            c = self.login(f"{who}@bhavishya.app", "Student@2026" if who == "student" else "Admin@2026")
+            notes = c.get(f"{base}/notes/?kind=comprehensive&subject={mt.topic.subject_id}&micro_theme={mt.id}", **XHR).json()["results"]
+            self.assertEqual(bool(notes), sees, who)
+            prelims = c.get(f"{base}/notes/?kind=prelims&subject={mt.topic.subject_id}&micro_theme={mt.id}", **XHR).json()["results"]
+            self.assertTrue(prelims, who)  # the other modules stay open to everyone
+            detail = c.get(f"{base}/micro-themes/{mt.code}/", **XHR).json()
+            self.assertEqual("comprehensive" in detail["notes"], sees, who)
+            found = c.get("/api/search/?q=zircon", **XHR).json()
+            kinds = {i.get("kind") for g in found.get("groups", found.get("results", [])) if g.get("type") == "note" for i in g["items"]}
+            self.assertEqual("comprehensive" in kinds, sees, who)
+            files = c.get(f"{base}/materials/?category=comprehensive", **XHR).json()["results"]
+            self.assertEqual(bool(files), sees, who)
+            site = c.get("/api/site/", **XHR).json()
+            self.assertTrue(next(k for k in site["note_kinds"] if k["key"] == "comprehensive")["admin_only"])
+
+    def test_at_least_one_type_stays_open_to_students(self):
+        c = self.login("admin@bhavishya.app", "Admin@2026")
+        closed = {k: {"label": "", "blurb": "", "enabled": True, "admin_only": True} for k in ("comprehensive", "prelims", "mains")}
+        self.assertEqual(c.patch("/api/manage/site/", {"note_kinds": closed}, format="json", **XHR).status_code, 400)
+        closed["prelims"]["admin_only"] = False
+        self.assertEqual(c.patch("/api/manage/site/", {"note_kinds": closed}, format="json", **XHR).status_code, 200)

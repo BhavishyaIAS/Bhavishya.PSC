@@ -49,6 +49,7 @@ export function SiteSettingsForm({ site, exams }: { site: Site; exams: ExamsData
   const dedicate = (commission: number | null) => clientApi("/manage/site/dedicate/", { method: "POST", json: { commission } });
   const setKind = (key: string, patch: Partial<NoteKindInfo>) => setKinds((ks) => ks.map((k) => (k.key === key ? { ...k, ...patch } : k)));
   const enabled = kinds.filter((k) => k.enabled).length;
+  const open = kinds.filter((k) => k.enabled && !k.admin_only).length;
 
   return (
     <div className="stack" style={{ gap: 18 }}>
@@ -135,7 +136,7 @@ export function SiteSettingsForm({ site, exams }: { site: Site; exams: ExamsData
         style={{ gap: 18 }}
         onSubmit={(e) => {
           e.preventDefault();
-          const note_kinds = Object.fromEntries(kinds.map((k) => [k.key, { label: k.label, blurb: k.blurb, enabled: k.enabled }]));
+          const note_kinds = Object.fromEntries(kinds.map((k) => [k.key, { label: k.label, blurb: k.blurb, enabled: k.enabled, admin_only: !!k.admin_only }]));
           void run(
             () => clientApi("/manage/site/", { method: "PATCH", json: { hero_eyebrow: eyebrow, hero_lead: lead, note_kinds, reader_font: font, reader_size: size, show_codes: codes, show_contents: contents, backdrops, skin, study_tools: tools } }),
             "Settings saved",
@@ -202,6 +203,18 @@ export function SiteSettingsForm({ site, exams }: { site: Site; exams: ExamsData
                 <label className="checkbox" title={k.enabled && enabled === 1 ? "At least one type must stay on" : undefined}>
                   <input type="checkbox" checked={k.enabled} disabled={k.enabled && enabled === 1} onChange={(e) => setKind(k.key, { enabled: e.target.checked })} /> Offer it
                 </label>
+                <label
+                  className="checkbox"
+                  title={!k.admin_only && open === 1 && k.enabled ? "At least one type must stay open to students" : "Only admins see it; students don't"}
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!k.admin_only}
+                    disabled={!k.enabled || (!k.admin_only && open === 1)}
+                    onChange={(e) => setKind(k.key, { admin_only: e.target.checked })}
+                  />{" "}
+                  Admins only
+                </label>
                 <label className="field">
                   <span className="label">Name</span>
                   <input className="input" value={k.label} onChange={(e) => setKind(k.key, { label: e.target.value })} maxLength={40} disabled={!k.enabled} />
@@ -214,7 +227,8 @@ export function SiteSettingsForm({ site, exams }: { site: Site; exams: ExamsData
             ))}
           </div>
           <p className="hint" style={{ marginBottom: 0 }}>
-            Switching a type off hides it from learners; the notes already written in it are kept.
+            Switching a type off hides it from everyone; &ldquo;Admins only&rdquo; hides it from students but keeps it for admins to read and
+            write. Either way the notes already written in it are kept.
           </p>
         </section>
 

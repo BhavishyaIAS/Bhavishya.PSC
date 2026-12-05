@@ -3,6 +3,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from content import notes_syllabus as ns
+from content.tests.helpers import open_detailed_notes
 from content.models import MicroTheme, Question, StudyProgress, SyllabusLink, Track
 from content.syllabus_links import STRONG, stems, suggest_for_track
 from content.tests.test_notes_syllabus import BUNDLE, get
@@ -21,6 +22,7 @@ class LinkTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=open("/dev/null", "w"))
+        open_detailed_notes()  # these tests read Detailed Notes as a student
         ns.load(ns.read(BUNDLE), get)
         cls.track = Track.objects.get(commission__slug="appsc", group__slug="group-1")
         cls.counts = suggest_for_track(cls.track, SyllabusLink, MicroTheme)

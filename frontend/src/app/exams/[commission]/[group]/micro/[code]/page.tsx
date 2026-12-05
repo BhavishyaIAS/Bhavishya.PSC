@@ -30,7 +30,7 @@ export default async function MicroThemePage(props: PageProps<"/exams/[commissio
   const isAdmin = user.role === "admin";
   // the types of notes this site offers, in its own words; a section of a Notes module's own syllabus has only that module's
   const own = d.breadcrumb.paper.notes_kind || undefined;
-  const NOTE_KINDS = site.note_kinds.filter((k) => k.enabled && (!own || k.key === own));
+  const NOTE_KINDS = site.note_kinds.filter((k) => k.enabled && (isAdmin || !k.admin_only) && (!own || k.key === own));
   const available = NOTE_KINDS.filter((k) => d.notes[k.key]);
   const requested = NOTE_KINDS.find((k) => k.key === sp.note)?.key as NoteKind | undefined;
   const kind: NoteKind | undefined = requested && d.notes[requested] ? requested : available[0]?.key;
@@ -47,7 +47,7 @@ export default async function MicroThemePage(props: PageProps<"/exams/[commissio
           <nav className="crumbs" aria-label="Syllabus position">
             <Link href={trackPath(commission, group, "materials")}>Notes/Material</Link>›
             <Link href={trackPath(commission, group, `materials/${d.breadcrumb.subject.id}`)}>{d.breadcrumb.subject.title}</Link>›
-            <Link href={trackPath(commission, group, `materials/${d.breadcrumb.subject.id}?kind=${kind ?? "comprehensive"}&topic=${d.breadcrumb.topic.id}`)}>
+            <Link href={trackPath(commission, group, `materials/${d.breadcrumb.subject.id}?kind=${kind ?? NOTE_KINDS[0]?.key ?? "prelims"}&topic=${d.breadcrumb.topic.id}`)}>
               {d.breadcrumb.topic.title}
             </Link>
           </nav>

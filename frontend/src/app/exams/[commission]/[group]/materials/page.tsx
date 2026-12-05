@@ -3,6 +3,7 @@ import {
   BookOpen,
   BookUp,
   ChevronRight,
+  EyeOff,
   ListTree,
   Newspaper,
   NotebookPen,
@@ -45,12 +46,15 @@ export default async function MaterialsTab(
     redirect(`${here}/${sp.subject}${keep.size ? `?${keep}` : ""}`);
   }
 
-  const site = await getSite();
-  const kinds = site.note_kinds.filter((k) => k.enabled);
+  const [site, viewer] = await Promise.all([getSite(), requireUser(here)]);
+  const admin = viewer.role === "admin";
+  // a type kept to admins (Detailed Notes, for now) is not offered to anyone else
+  const kinds = site.note_kinds.filter(
+    (k) => k.enabled && (admin || !k.admin_only),
+  );
 
   // First, the four blocks: the types of notes, and current affairs to come. A type opens its subjects.
   if (!kinds.some((k) => k.key === sp.kind)) {
-    await requireUser(here);
     return (
       <div className="material-home">
         <div className="flow-head">
@@ -67,20 +71,25 @@ export default async function MaterialsTab(
                 <span className="mb-text">
                   <b>{k.label}</b>
                   {KIND_TAGS[k.key] && <span className="mb-tag">{KIND_TAGS[k.key]}</span>}
+                  {k.admin_only && <AdminsOnly />}
                 </span>
                 <ChevronRight className="mb-go" size={20} aria-hidden />
               </Link>
             );
           })}
-          <div className="note-type material-block material-block-soon" aria-disabled="true">
-            <span className="nt-icon" aria-hidden>
-              <Newspaper size={26} />
-            </span>
-            <span className="mb-text">
-              <b>Current Affairs</b>
-              <span className="mb-tag">Coming soon</span>
-            </span>
-          </div>
+          {/* Current Affairs: being prepared, so for admins only for now */}
+          {admin && (
+            <div className="note-type material-block material-block-soon" aria-disabled="true">
+              <span className="nt-icon" aria-hidden>
+                <Newspaper size={26} />
+              </span>
+              <span className="mb-text">
+                <b>Current Affairs</b>
+                <span className="mb-tag">Coming soon</span>
+                <AdminsOnly />
+              </span>
+            </div>
+          )}
         </nav>
       </div>
     );
@@ -90,8 +99,7 @@ export default async function MaterialsTab(
     kinds.find((k) => k.key === "comprehensive") ??
     kinds[0]
   )?.key as NoteKind | undefined;
-  const [user, tree, materials] = await Promise.all([
-    requireUser(here),
+  const [tree, materials] = await Promise.all([
     load<SyllabusTree>(
       `/tracks/${commission}/${group}/syllabus/${kind ? `?notes=${kind}` : ""}`,
     ),
@@ -110,7 +118,7 @@ export default async function MaterialsTab(
       (m.content_type === "application/pdf" ||
         /\.pdf$/i.test(m.original_filename)),
   );
-  const isAdmin = user.role === "admin";
+  const isAdmin = admin;
   const track = `${commission}/${group}`;
   const papers = tree.papers.filter(
     (p) => p.subjects.length > 0 && !NOT_IN_NOTES.test(p.title),
@@ -280,6 +288,15 @@ export default async function MaterialsTab(
         )}
       </div>
     </div>
+  );
+}
+
+/** On a block only admins see: a small reminder that students don't. */
+function AdminsOnly() {
+  return (
+    <span className="admins-only" title="Students don't see this">
+      <EyeOff size={12} aria-hidden /> Admins only
+    </span>
   );
 }
 

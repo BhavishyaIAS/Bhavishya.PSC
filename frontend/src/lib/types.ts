@@ -267,6 +267,8 @@ export interface NoteKindInfo {
   label: string;
   blurb: string;
   enabled: boolean;
+  /** kept to admins: students see none of it (Manage → Site settings) */
+  admin_only?: boolean;
 }
 
 /** Site-wide choices made in Manage → Site settings (GET /api/site/). */

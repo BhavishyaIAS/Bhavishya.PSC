@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from content import book_notes as bn
 from content import notes_syllabus as ns
+from content.tests.helpers import open_detailed_notes
 from content.models import MicroTheme, Note
 
 XHR = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -57,6 +58,7 @@ class HistoryNotesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=open("/dev/null", "w"))
+        open_detailed_notes()  # these tests read Detailed Notes as a student
         ns.load(ns.read(DATA / "appsc-g1-notes-syllabi.json.gz"), get)
         cls.bundle = bn.read(DATA / "appsc-g1-history-notes.json.gz")
         cls.counts = bn.load(cls.bundle, get)

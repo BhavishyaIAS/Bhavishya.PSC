@@ -13,8 +13,11 @@ from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from accounts.models import is_admin
+
 from .models import (
     REVISION_DAYS,
+    admin_only_kinds,
     Activity,
     AnswerDraft,
     Attempt,
@@ -237,6 +240,12 @@ def record_reading(user, track, mt, kind=""):
 # ───────────────────────────── the dashboard ─────────────────────────────
 
 
+def readable_activity(user, track, mts):
+    """What the student read last that they can still open (not a type of notes since kept to admins)."""
+    qs = Activity.objects.filter(user=user, track=track, micro_theme__in=mts)
+    return qs if is_admin(user) else qs.exclude(note_kind__in=admin_only_kinds())
+
+
 @api_view(["GET"])
 def dashboard(request, commission, group):
     """What to study next, what is done, what is due, where the student is weak: from their own record only."""
@@ -250,7 +259,7 @@ def dashboard(request, commission, group):
 
     cont = [
         ref(a.micro_theme, {"note_kind": a.note_kind, "seen_at": a.seen_at, "position": round(a.position, 3)})
-        for a in Activity.objects.filter(user=user, track=track).select_related("micro_theme__topic__subject__paper").order_by("-seen_at")[:5]
+        for a in readable_activity(user, track, mts).select_related("micro_theme__topic__subject__paper").order_by("-seen_at")[:5]
     ]
     due = [ref(p.micro_theme, {"next_due": p.next_due, "status": p.status, "revisions": p.revisions}) for p in progress.filter(next_due__lte=today).order_by("next_due")[:8]]
     attention = [ref(p.micro_theme) for p in progress.filter(status="attention").order_by("-updated_at")[:6]]

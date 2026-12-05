@@ -1345,3 +1345,20 @@ span.pdf-toc-fold { cursor: default; }
   .topic-chapter-head:has(.mini-btn) { grid-template-columns: auto 1fr; }
   .topic-chapter-head .mini-btn { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* a block only admins see (Detailed Notes, Current Affairs): a small reminder that students don't */
+.admins-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed currentColor;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  width: fit-content;
+}

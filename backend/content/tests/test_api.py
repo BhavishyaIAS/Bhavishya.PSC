@@ -5,6 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from content.tests.helpers import open_detailed_notes
 from content.models import Commission, MicroTheme, Question, Stage, Status, StudyMaterial
 
 XHR = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -16,6 +17,7 @@ class ApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=open("/dev/null", "w"))
+        open_detailed_notes()  # these tests read Detailed Notes as a student
 
     def login(self, email, password):
         client = APIClient()
