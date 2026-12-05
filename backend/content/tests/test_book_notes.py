@@ -217,6 +217,21 @@ class EthicsNotesTests(TestCase):
 class PrelimsPdfBooksTests(TestCase):
     """The Prelims PDF books: added once to every APPSC / UPSC / TGPSC exam, readable through a signed link."""
 
+    def test_ap_geography_book_goes_to_appsc_only_once(self):
+        import importlib
+
+        from content.models import StudyMaterial, Track
+
+        call_command("seed_demo", stdout=open("/dev/null", "w"))
+        mig = importlib.import_module("content.migrations.0033_ap_geography_book")
+        mig.add_book(apps, None)
+        mig.add_book(apps, None)  # again: nothing new
+        books = StudyMaterial.objects.filter(original_filename="ap-geography-prelims.pdf")
+        self.assertEqual(books.count(), Track.objects.filter(commission__slug="appsc").count())
+        self.assertEqual(set(books.values_list("track__commission__slug", flat=True)), {"appsc"})
+        self.assertEqual(set(books.values_list("category", "title", "status")), {("prelims", "Geography of Andhra Pradesh", "published")})
+        self.assertEqual(books.values("file").distinct().count(), 1)
+
     def test_books_added_to_each_exam_once_and_kept_while_shared(self):
         import importlib
 
