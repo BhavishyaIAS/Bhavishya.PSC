@@ -8,6 +8,7 @@ from docx import Document
 from rest_framework.test import APIClient
 
 from content.docx_import import parse_docx, title_case
+from content.tests.helpers import open_detailed_notes
 from content.models import MicroTheme, Note, Paper, Stage, Subject, Topic
 
 XHR = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -52,6 +53,7 @@ class DocxImportTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", stdout=open("/dev/null", "w"))
+        open_detailed_notes()  # these tests read Detailed Notes as a student
         cls.paper = Paper.objects.get(track__commission__slug="appsc", track__group__slug="group-1", stage=Stage.PRELIMS, code="PI")
 
     def client_for(self, email, password):

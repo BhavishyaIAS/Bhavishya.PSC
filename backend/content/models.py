@@ -188,9 +188,18 @@ class SiteSettings(TimeStamped):
 # ───────────────────────────── Syllabus ───────────────────────────────
 
 
+def admin_only_kinds() -> list[str]:
+    """Note types an admin has kept to admins (Manage → Site settings): students get none of their notes, files or
+    module syllabi."""
+    kinds = SiteSettings.objects.filter(pk=1).values_list("note_kinds", flat=True).first() or {}
+    return [k for k, cfg in kinds.items() if isinstance(cfg, dict) and cfg.get("admin_only")]
+
+
 class PaperQuerySet(models.QuerySet):
     def visible_to(self, user):
-        return self if is_admin(user) else self.filter(status=P, track__commission__status=P)
+        if is_admin(user):
+            return self
+        return self.filter(status=P, track__commission__status=P).exclude(notes_kind__in=admin_only_kinds())
 
 
 class SubjectQuerySet(models.QuerySet):
@@ -222,7 +231,9 @@ MT_VISIBLE = mt_visible_q()
 
 class MicroThemeQuerySet(models.QuerySet):
     def visible_to(self, user):
-        return self if is_admin(user) else self.filter(MT_VISIBLE)
+        if is_admin(user):
+            return self
+        return self.filter(MT_VISIBLE).exclude(topic__subject__paper__notes_kind__in=admin_only_kinds())
 
 
 class SyllabusNode(TimeStamped):
@@ -299,7 +310,9 @@ class MicroTheme(SyllabusNode):
 
 class NoteQuerySet(models.QuerySet):
     def visible_to(self, user):
-        return self if is_admin(user) else self.filter(mt_visible_q("micro_theme__"), status=P)
+        if is_admin(user):
+            return self
+        return self.filter(mt_visible_q("micro_theme__"), status=P).exclude(kind__in=admin_only_kinds())
 
 
 class Note(TimeStamped):
@@ -609,7 +622,9 @@ def material_upload_to(instance, filename):
 
 class MaterialQuerySet(models.QuerySet):
     def visible_to(self, user):
-        return self if is_admin(user) else self.filter(status=P, track__commission__status=P)
+        if is_admin(user):
+            return self
+        return self.filter(status=P, track__commission__status=P).exclude(category__in=admin_only_kinds())
 
 
 class StudyMaterial(TimeStamped):

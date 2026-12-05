@@ -46,6 +46,7 @@ def note_kinds(settings: SiteSettings):
             "label": custom.get("label") or label,
             "blurb": custom.get("blurb") if "blurb" in custom else blurb,
             "enabled": custom.get("enabled", True),
+            "admin_only": bool(custom.get("admin_only", False)),
         })
     return out
 
@@ -90,9 +91,18 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(f"Unknown note type: {key}")
             label = " ".join(str(cfg.get("label") or "").split())[:40]
             blurb = " ".join(str(cfg.get("blurb") or "").split())[:140]
-            clean[key] = {"label": label, "blurb": blurb, "enabled": bool(cfg.get("enabled", True))}
+            clean[key] = {
+                "label": label,
+                "blurb": blurb,
+                "enabled": bool(cfg.get("enabled", True)),
+                "admin_only": bool(cfg.get("admin_only", False)),
+            }
         if clean and not any(clean.get(k, {}).get("enabled", True) for k in NoteKind.values):
             raise serializers.ValidationError("Keep at least one type of notes switched on.")
+        if clean and not any(
+            clean.get(k, {}).get("enabled", True) and not clean.get(k, {}).get("admin_only") for k in NoteKind.values
+        ):
+            raise serializers.ValidationError("Leave at least one type of notes open to students.")
         return clean
 
 

@@ -10,7 +10,7 @@ const DEFAULTS: Site = {
   focus_name: "",
   hero_eyebrow: "",
   hero_lead: "",
-  note_kinds: NOTE_KINDS.map((k) => ({ ...k, enabled: true })),
+  note_kinds: NOTE_KINDS.map((k) => ({ ...k, enabled: true, admin_only: k.key === "comprehensive" })),
   reader_font: "sans",
   reader_size: 2,
   show_codes: true,
